@@ -8,7 +8,7 @@ import urllib.request
 
 from dotenv import load_dotenv
 
-from . import context, fs_tools
+from . import calendar_tools, context, ext_calendar, fs_tools, github_tools, reminders, web_search
 from .loop import run_turn
 
 log = logging.getLogger("assistant.telegram")
@@ -106,6 +106,8 @@ def main() -> None:
         sys.exit("Не задан TELEGRAM_BOT_TOKEN в .env (токен выдаёт @BotFather)")
     owner = int(os.environ["TELEGRAM_OWNER_ID"]) if os.getenv("TELEGRAM_OWNER_ID") else None
     api = TelegramApi(token)
+    if owner:
+        reminders.ReminderWorker(lambda text, _row: api.send(owner, f"Напоминание: {text}")).start()
     print("=== Ассистент: Telegram-бот запущен, остановка Ctrl+C ===")
     offset = None
     while True:
