@@ -8,15 +8,12 @@ import urllib.request
 
 from dotenv import load_dotenv
 
-from . import calendar_tools, context, ext_calendar, fs_tools, github_tools, reminders, web_search
+from . import context, core, memory, reminders
 from .loop import run_turn
 
 log = logging.getLogger("assistant.telegram")
 LIMIT = 4000
-MAX_HISTORY = 40
 HELLO = "Ассистент на связи. Пишите как в обычном чате. /reset очищает историю."
-
-histories: dict[int, list[dict]] = {}
 
 
 class TelegramApi:
@@ -50,28 +47,9 @@ def split_text(text: str, limit: int = LIMIT) -> list[str]:
     return chunks
 
 
-def trim(messages: list[dict]) -> None:
-    if len(messages) <= MAX_HISTORY + 1:
-        return
-    system, rest = messages[0], messages[1:][-MAX_HISTORY:]
-    while rest and rest[0].get("role") != "user":
-        rest.pop(0)
-    messages[:] = [system] + rest
-
-
 def reply_for(chat_id: int, text: str, turn=run_turn, make_system=context.build_system_prompt) -> str:
-    messages = histories.get(chat_id)
-    if messages is None:
-        messages = histories[chat_id] = [{"role": "system", "content": make_system()}]
-    before = len(messages)
-    messages.append({"role": "user", "content": text})
-    try:
-        answer = turn(messages)
-    except Exception as e:
-        del messages[before:]
-        return f"Ошибка: {e}"
-    trim(messages)
-    return answer
+    """Сообщение обрабатывается над общей сессией (та же, что в CLI), chat_id нужен только для совместимости."""
+    return core.process(text, turn=turn, make_system=make_system)
 
 
 def handle_update(update: dict, api, owner_id: int | None, turn=run_turn, make_system=context.build_system_prompt) -> None:
@@ -88,7 +66,7 @@ def handle_update(update: dict, api, owner_id: int | None, turn=run_turn, make_s
     if text in ("/start", "/help"):
         api.send(chat_id, HELLO)
     elif text == "/reset":
-        histories.pop(chat_id, None)
+        core.reset(make_system=make_system)
         api.send(chat_id, "История очищена.")
     else:
         try:
@@ -105,6 +83,7 @@ def main() -> None:
     if not token:
         sys.exit("Не задан TELEGRAM_BOT_TOKEN в .env (токен выдаёт @BotFather)")
     owner = int(os.environ["TELEGRAM_OWNER_ID"]) if os.getenv("TELEGRAM_OWNER_ID") else None
+    core.init()
     api = TelegramApi(token)
     if owner:
         reminders.ReminderWorker(lambda text, _row: api.send(owner, f"Напоминание: {text}")).start()

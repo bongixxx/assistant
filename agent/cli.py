@@ -1,27 +1,14 @@
-from .loop import run_turn
-from . import fs_tools, sandbox, compaction, mcp_client, tools, memory  # noqa: F401
-from . import context
+from . import compaction, core, memory, tools
 
-SESSION_ID = "main"   # общая сессия: в Telegram можно будет продолжить то же самое
 HELP = "Команды: /exit, /context, /compact, /tools, /new (новый диалог)"
 
 
-def fresh_system() -> dict:
-    return {"role": "system", "content": context.build_system_prompt()}
-
-
 def main():
-    mcp_client.connect_all()
-    memory.backfill()
+    core.init()
     print(f"  [memory] {memory.probe()}")
-
-    messages = memory.load_session(SESSION_ID)
-    if messages:
-        messages[0] = fresh_system()                 # дата и профиль владельца актуальны на сегодня
-        print(f"  [memory] восстановлен прошлый диалог: {len(messages)} сообщений (/new, чтобы начать заново)")
-    else:
-        messages = [fresh_system()]
-
+    n = len(memory.load_session(core.SESSION_ID))
+    if n > 1:
+        print(f"  [memory] общий диалог (CLI и Telegram): {n} сообщений, /new начинает заново")
     print("Ассистент готов.", HELP)
     while True:
         try:
@@ -33,30 +20,21 @@ def main():
         if user == "/exit":
             break
         if user == "/context":
-            print(" ", compaction.stats(messages))
+            print(" ", compaction.stats(core.load()))
             continue
         if user == "/compact":
+            messages = core.load()
             print(" ", compaction.compact(messages))
-            memory.save_session(SESSION_ID, messages)
+            memory.save_session(core.SESSION_ID, messages)
             continue
         if user == "/tools":
             print("  " + ", ".join(tools.TOOLS))
             continue
         if user == "/new":
-            messages[:] = [fresh_system()]
-            memory.save_session(SESSION_ID, messages)
+            core.reset()
             print("  начат новый диалог (долговременная память сохранена)")
             continue
-
-        snapshot = list(messages)
-        messages.append({"role": "user", "content": user})
-        try:
-            print("\nагент>", run_turn(messages))
-        except Exception as e:                        # ошибка шлюза не должна ломать историю и ронять агента
-            messages[:] = snapshot
-            print(f"\n  [ошибка] {e}\n  сообщение не обработано, попробуй ещё раз")
-            continue
-        memory.save_session(SESSION_ID, messages)
+        print("\nагент>", core.process(user))
 
 
 if __name__ == "__main__":
