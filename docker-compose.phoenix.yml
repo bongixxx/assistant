@@ -1,0 +1,16 @@
+name: assistant-phoenix
+
+services:
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6006:6006"
+    environment:
+      PHOENIX_WORKING_DIR: /mnt/data
+      PHOENIX_ENABLE_AUTH: "false"
+    volumes:
+      - phoenix_data:/mnt/data
+
+volumes:
+  phoenix_data:
