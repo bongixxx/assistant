@@ -1,10 +1,15 @@
-from .loop import run_turn
-from . import fs_tools, context, store  # noqa: F401  (регистрируют инструменты)
-from . import calendar_tools, ext_calendar, github_tools, reminders, web_search  # noqa: F401
+from . import compaction, core, memory, tools
+
+HELP = "Команды: /exit, /context, /compact, /tools, /new (новый диалог)"
 
 
 def main():
-    print("Ассистент готов. Выход: /exit, /reset очищает историю.")
+    core.init()
+    print(f"  [memory] {memory.probe()}")
+    n = len(memory.load_session(core.SESSION_ID))
+    if n > 1:
+        print(f"  [memory] общий диалог (CLI и Telegram): {n} сообщений, /new начинает заново")
+    print("Ассистент готов.", HELP)
     while True:
         try:
             user = input("\nты> ").strip()
@@ -14,14 +19,22 @@ def main():
             continue
         if user == "/exit":
             break
-        if user == "/reset":
-            store.clear()
-            print("\nИстория очищена.")
+        if user == "/context":
+            print(" ", compaction.stats(core.load()))
             continue
-        try:
-            print("\nагент>", store.run_with_history(user, run_turn, context.build_system_prompt))
-        except Exception as e:
-            print(f"\nОшибка: {e}")
+        if user == "/compact":
+            messages = core.load()
+            print(" ", compaction.compact(messages))
+            memory.save_session(core.SESSION_ID, messages)
+            continue
+        if user == "/tools":
+            print("  " + ", ".join(tools.TOOLS))
+            continue
+        if user == "/new":
+            core.reset()
+            print("  начат новый диалог (долговременная память сохранена)")
+            continue
+        print("\nагент>", core.process(user))
 
 
 if __name__ == "__main__":

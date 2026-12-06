@@ -8,7 +8,7 @@ import urllib.request
 
 from dotenv import load_dotenv
 
-from . import calendar_tools, context, ext_calendar, fs_tools, github_tools, reminders, store, web_search
+from . import context, core, memory, reminders
 from .loop import run_turn
 
 log = logging.getLogger("assistant.telegram")
@@ -48,10 +48,8 @@ def split_text(text: str, limit: int = LIMIT) -> list[str]:
 
 
 def reply_for(chat_id: int, text: str, turn=run_turn, make_system=context.build_system_prompt) -> str:
-    try:
-        return store.run_with_history(text, turn, make_system)
-    except Exception as e:
-        return f"Ошибка: {e}"
+    """Сообщение обрабатывается над общей сессией (та же, что в CLI), chat_id нужен только для совместимости."""
+    return core.process(text, turn=turn, make_system=make_system)
 
 
 def handle_update(update: dict, api, owner_id: int | None, turn=run_turn, make_system=context.build_system_prompt) -> None:
@@ -68,7 +66,7 @@ def handle_update(update: dict, api, owner_id: int | None, turn=run_turn, make_s
     if text in ("/start", "/help"):
         api.send(chat_id, HELLO)
     elif text == "/reset":
-        store.clear()
+        core.reset(make_system=make_system)
         api.send(chat_id, "История очищена.")
     else:
         try:
@@ -85,6 +83,7 @@ def main() -> None:
     if not token:
         sys.exit("Не задан TELEGRAM_BOT_TOKEN в .env (токен выдаёт @BotFather)")
     owner = int(os.environ["TELEGRAM_OWNER_ID"]) if os.getenv("TELEGRAM_OWNER_ID") else None
+    core.init()
     api = TelegramApi(token)
     if owner:
         reminders.ReminderWorker(lambda text, _row: api.send(owner, f"Напоминание: {text}")).start()

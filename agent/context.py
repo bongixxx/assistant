@@ -4,6 +4,8 @@ from pathlib import Path
 from .tools import tool
 from . import fs_tools
 from datetime import datetime
+from . import sandbox
+from . import memory
 
 DAYS = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
 
@@ -62,7 +64,8 @@ def build_system_prompt() -> str:
         f"# Текущая дата\nСегодня {now:%Y-%m-%d}, {DAYS[now.weekday()]}, время {now:%H:%M}. "
         "Относительные даты («в пятницу», «завтра») считай от этой даты."
     )
-    parts.append(f"# Окружение\nФайловые инструменты работают в папке: {fs_tools.WORKSPACE}")
+    parts.append(memory.prompt_section())
+    parts.append(sandbox.env_description())
     return "\n\n".join(parts)
 
 
