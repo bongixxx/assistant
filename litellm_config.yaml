@@ -4,7 +4,11 @@ model_list:
     litellm_params:
       model: openrouter/recursive/flint-v1.1:free
       api_key: os.environ/OPENROUTER_API_KEY
-
+  - model_name: embed
+    litellm_params:
+      model: openai/nvidia/nemotron-3-embed-1b:free
+      api_base: https://openrouter.ai/api/v1
+      api_key: os.environ/OPENROUTER_API_KEY
   # Для векторной памяти (этап 6). Раскомментируй, когда дойдём:
   # - model_name: embed
   #   litellm_params:
