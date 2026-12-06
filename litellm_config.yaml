@@ -1,0 +1,18 @@
+model_list:
+  # Имя "main" — то, что видит агент. Модель за ним можно менять без правки кода.
+  - model_name: main
+    litellm_params:
+      model: openrouter/recursive/flint-v1.1:free
+      api_key: os.environ/OPENROUTER_API_KEY
+
+  # Для векторной памяти (этап 6). Раскомментируй, когда дойдём:
+  # - model_name: embed
+  #   litellm_params:
+  #     model: openrouter/openai/text-embedding-3-small
+  #     api_key: os.environ/OPENROUTER_API_KEY
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  drop_params: true
