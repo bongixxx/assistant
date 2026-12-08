@@ -30,8 +30,9 @@ def _load(source: str) -> str:
 
 
 @tool(
-    "Прочитать внешний календарь (расписание занятий или турниров) за период. "
-    "Даты ГГГГ-ММ-ДД. Без аргументов показывает ближайшие 7 дней.",
+    "Внешний календарь только для чтения: расписание теннисных турниров и матчей (Tennis TV), ближайшие события. "
+    "Вызывай на вопросы про теннис, турниры, матчи, расписание. "
+    "Даты ГГГГ-ММ-ДД. Без аргументов показывает ближайшие 60 дней.",
     {"type": "object", "properties": {
         "date_from": {"type": "string"},
         "date_to": {"type": "string", "description": "включительно"},
@@ -43,7 +44,7 @@ def external_schedule(date_from: str = "", date_to: str = "") -> str:
         return "ERROR: не задан EXT_CALENDAR_URL (ссылка на .ics внешнего календаря)"
     try:
         a = parse_local(date_from) if date_from else datetime.now(local_tz()).replace(hour=0, minute=0, second=0, microsecond=0)
-        b = parse_local(date_to) + timedelta(days=1) if date_to else a + timedelta(days=7)
+        b = parse_local(date_to) + timedelta(days=1) if date_to else a + timedelta(days=60)
     except ValueError as err:
         return f"ERROR: {err}"
     try:
@@ -57,4 +58,4 @@ def external_schedule(date_from: str = "", date_to: str = "") -> str:
         return "В этом периоде событий нет"
     found.sort(key=lambda e: e["start"])
     return "\n".join(f"{fmt_local(e['start'])} {e['title']}" + (f" ({e['location']})" if e["location"] else "")
-                     for e in found[:60])
+                     for e in found[:40])
