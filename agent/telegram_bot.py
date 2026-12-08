@@ -49,7 +49,17 @@ def split_text(text: str, limit: int = LIMIT) -> list[str]:
 
 def reply_for(chat_id: int, text: str, turn=run_turn, make_system=context.build_system_prompt) -> str:
     """Сообщение обрабатывается над общей сессией (та же, что в CLI), chat_id нужен только для совместимости."""
-    return core.process(text, turn=turn, make_system=make_system)
+    return core.process(text, session_id=_session(chat_id), turn=turn, make_system=make_system)
+
+
+def _session(chat_id: int) -> str:
+    owner = os.getenv("TELEGRAM_OWNER_ID", "")
+    return core.SESSION_ID if str(chat_id) == owner else f"tg-{chat_id}"
+
+
+def _allowed(chat_id: int, owner_id: int | None) -> bool:
+    extra = {x.strip() for x in os.getenv("TELEGRAM_EXTRA_IDS", "").split(",") if x.strip()}
+    return chat_id == owner_id or str(chat_id) in extra
 
 
 def handle_update(update: dict, api, owner_id: int | None, turn=run_turn, make_system=context.build_system_prompt) -> None:
@@ -61,12 +71,12 @@ def handle_update(update: dict, api, owner_id: int | None, turn=run_turn, make_s
     if owner_id is None:
         api.send(chat_id, f"Ваш chat id: {chat_id}. Впишите его в .env как TELEGRAM_OWNER_ID и перезапустите бота.")
         return
-    if chat_id != owner_id:
+    if not _allowed(chat_id, owner_id):
         return
     if text in ("/start", "/help"):
         api.send(chat_id, HELLO)
     elif text == "/reset":
-        core.reset(make_system=make_system)
+        core.reset(session_id=_session(chat_id), make_system=make_system)
         api.send(chat_id, "История очищена.")
     else:
         try:
